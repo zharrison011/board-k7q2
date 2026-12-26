@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0f1418">
+<title>AFL Scores Model</title>
+<link rel="icon" type="image/png" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Footy Model">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{--bg:#0f1418;--panel:#161d23;--panel2:#1c252d;--line:#26313a;--text:#e8edf1;--muted:#8a98a5;
+--green:#3ddc84;--red:#ff6b5b;--accent:#4fb3ff;--gold:#f5c451}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+header{position:sticky;top:0;z-index:5;background:linear-gradient(90deg,#123a2c,#16324a 60%,#1b2a3f);border-bottom:1px solid var(--line);padding:env(safe-area-inset-top) 0 0}
+.bar{display:flex;align-items:center;gap:10px;padding:12px 14px 6px}
+h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.2px;white-space:nowrap}
+h1 b{color:var(--green)}
+.upd{color:var(--muted);font-size:12px;margin-left:auto;white-space:nowrap;text-align:right;line-height:1.25}
+.rf{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);color:var(--text);border-radius:999px;width:34px;height:34px;font-size:19px;line-height:1;flex:none}
+.rf.spin{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+nav{display:flex;overflow-x:auto;gap:2px;padding:0 8px;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{background:none;border:0;color:var(--muted);font:inherit;font-weight:600;padding:10px 10px;border-bottom:2px solid transparent;white-space:nowrap}
+nav button.on{color:var(--text);border-color:var(--green)}
+main{max-width:980px;margin:0 auto;padding:12px 12px 60px}
+.muted{color:var(--muted)} .small{font-size:12px}
+.chip{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:18px;padding:0 5px;margin-right:6px;border-radius:4px;font-size:10px;font-weight:800;letter-spacing:.4px;vertical-align:1px;line-height:1}
+.logo{width:28px;height:28px;border-radius:7px;align-self:center}
+.pos{color:var(--green)} .neg{color:var(--red)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 10px}
+.rnd{display:flex;align-items:center;gap:8px;margin:14px 2px 8px}
+.rnd h2{font-size:15px;margin:0}
+select,input{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;font:inherit;padding:6px 8px}
+.btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px;padding:6px 10px}
+.btn.primary{background:#1f6f4a;border-color:#2c8a5e}
+.game .top{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}
+.teams{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin:8px 0 4px;align-items:baseline}
+.teams .t{font-weight:600}
+.teams .s{font-variant-numeric:tabular-nums;font-weight:700;text-align:right}
+.kv{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:8px}
+.kv>div{background:var(--panel2);border-radius:8px;padding:6px 8px}
+.kv .l{font-size:11px;color:var(--muted)} .kv .v{font-weight:700;font-variant-numeric:tabular-nums}
+.odds{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px;font-variant-numeric:tabular-nums}
+.odds th,.odds td{padding:4px 6px;text-align:right;border-top:1px solid var(--line)}
+.odds th:first-child,.odds td:first-child{text-align:left}
+.odds th{color:var(--muted);font-weight:600;font-size:11px}
+.odds tr.mine td{color:var(--accent);font-weight:600}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tag{font-size:11px;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:2px 8px;color:var(--muted)}
+.tag.out{color:var(--gold);border-color:#5a4a1d}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:12px}
+table.data{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+table.data th,table.data td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}
+table.data th{position:sticky;top:0;background:var(--panel2);color:var(--muted);font-weight:600;font-size:11px}
+table.data td.l,table.data th.l{text-align:left}
+table.data tr:nth-child(even) td{background:#131a20}
+.win{color:var(--green);font-weight:700} .loss{color:var(--red);font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:12px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px}
+.stat .l{font-size:11px;color:var(--muted)} .stat .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.barcell{position:relative;min-width:70px}
+.barcell span{position:relative;z-index:1}
+.barcell i{position:absolute;top:6px;bottom:6px;border-radius:3px;opacity:.35}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:0;width:min(520px,94vw);max-height:88vh}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.dlg{padding:14px;overflow:auto;max-height:88vh}
+.dlg h3{margin:0 0 8px;font-size:16px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.outlist{margin:8px 0;padding:0;list-style:none}
+.outlist li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+p{margin:6px 0}
+h3.sec{font-size:15px;margin:18px 2px 8px}
+.empty{padding:30px;text-align:center;color:var(--muted)}
+.pill{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;color:#10161b}
+.t0{background:#3ddc84}.t1{background:#f5c451}.t2{background:#ff9f43}.t3{background:#ff6b5b}
+.cell{display:inline-block;min-width:30px;text-align:center;border-radius:6px;padding:1px 5px;font-weight:700;color:#10161b}
+.legend{font-size:11px;color:var(--muted);margin:4px 0;line-height:1.9}
+.legend .pill{margin-left:3px;font-size:10px;padding:1px 6px}
+table.wx{border-collapse:collapse;width:100%;font-size:12px;font-variant-numeric:tabular-nums;margin-top:8px;white-space:nowrap}
+table.wx th,table.wx td{padding:5px 3px;border-top:1px solid var(--line);text-align:right}
+table.wx th{color:var(--muted);font-weight:600;font-size:11px}
+table.wx td:first-child,table.wx th:first-child{text-align:left}
+.brk{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}
+.brk>div{background:var(--panel2);border-radius:8px;padding:5px 7px}
+.brk .l{font-size:10px;color:var(--muted)} .brk .v{font-weight:700;font-variant-numeric:tabular-nums;font-size:14px}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar"><img class="logo" src="icons/icon-180.png" alt=""><h1>AFL <b>Scores</b> Model</h1><span class="upd" id="upd"></span><button class="rf" id="rf" aria-label="Refresh" title="Get the latest version">↻</button></div>
+  <nav id="nav">
+    <button data-tab="upcoming" class="on">Upcoming</button>
+    <button data-tab="openers">Openers</button>
+    <button data-tab="results">Results</button>
+    <button data-tab="backtest">Backtest</button>
+    <button data-tab="teams">Team ratings</button>
+    <button data-tab="model">Model</button>
+  </nav>
+</header>
+<main id="main"><div class="empty">Loading…</div></main>
+
+<dialog id="outsDlg"><div class="dlg" id="outsBody"></div></dialog>
+<dialog id="wxDlg"><div class="dlg" id="wxBody"></div></dialog>
+
+<script>
+"use strict";
+let D = null;
+const TZ = "Australia/Melbourne";
+const BREAK_EVEN = 1 / 1.9;   // $1.90
+const EDGE = 6;                // a bet when the model is 6+ points from the line or total
+
+// ---------- storage (outs are saved in this browser only) ----------
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+let outs = store.get("afl-outs", {});   // {gameId: [{team, id, name, p}]}
+let ins = store.get("afl-ins", {});     // same shape
+
+// ---------- helpers ----------
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const f1 = x => x == null ? "–" : (Math.round(x * 10) / 10).toFixed(1);
+const sgn = x => x == null ? "–" : (x > 0 ? "+" : "") + f1(x);
+const when = t => t ? new Date(t * 1000).toLocaleString("en-AU", {timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit"}) : "";
+const rshort = r => ({"Qualifying & Elimination Finals": "QF/EF", "Wildcard Finals": "Wildcard", "Semi Finals": "SF", "Preliminary Finals": "PF", "Grand Final": "GF", "Opening Round": "OR", "Finals Week 1": "QF/EF"}[r] || String(r).replace("Round ", "R"));
+const short = n => ({"Greater Western Sydney": "GWS", "Western Bulldogs": "Bulldogs", "North Melbourne": "North", "Port Adelaide": "Port"}[n] || n);
+
+// club colour badges (abbreviation in club colours)
+const CLUB = {
+  "Adelaide": ["ADE", "#002b5c", "#ffd200"], "Brisbane": ["BRI", "#7c003e", "#fdbe57"],
+  "Carlton": ["CAR", "#0e1e2d", "#ffffff"], "Collingwood": ["COL", "#000000", "#ffffff"],
+  "Essendon": ["ESS", "#cc2031", "#000000"], "Fremantle": ["FRE", "#2a0d54", "#ffffff"],
+  "Geelong": ["GEE", "#1c3c63", "#ffffff"], "Gold Coast": ["GCS", "#d93e39", "#f4c400"],
+  "Greater Western Sydney": ["GWS", "#f47920", "#4a4f55"], "Hawthorn": ["HAW", "#4d2004", "#fbbf15"],
+  "Melbourne": ["MEL", "#0f1131", "#cc2031"], "North Melbourne": ["NTH", "#013b9f", "#ffffff"],
+  "Port Adelaide": ["PTA", "#008aab", "#000000"], "Richmond": ["RIC", "#000000", "#fed102"],
+  "St Kilda": ["STK", "#ed0f05", "#ffffff"], "Sydney": ["SYD", "#ed171f", "#ffffff"],
+  "West Coast": ["WCE", "#003087", "#f2a900"], "Western Bulldogs": ["WBD", "#0039a6", "#ffffff"]
+};
+const chip = n => { const c = CLUB[n]; return c ? `<span class="chip" style="background:${c[1]};color:${c[2]};box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)">${c[0]}</span>` : ""; };
+
+// ---------- outs / selection ----------
+// share = how much of him is in the line: 1 if he played his club's last game, 0 if not (recruits
+// before their first game can sit between). An out removes worth × share, an in adds worth × (1 − share).
+const outWorth = p => (p.worth || 0) * (p.share || 0);
+const inWorth = p => (p.worth || 0) * (1 - (p.share || 0));
+// An in carries on to his club's later games that season until he is removed. Each saved in
+// keeps its game's start time (t) and round so it still carries once that game has been played;
+// He stops carrying once that game is in the stats, because the last 23 then says if he played.
+// {stop: true} marks the game he was removed from. An out for a game beats a carried in, for that game only.
+const yearOf = t => new Date(t * 1000).getFullYear();
+function stampIns() {   // ins saved before carrying was added have no time or round
+  let changed = false;
+  for (const g of D.upcoming) for (const o of ins[g.id] || []) if (o.t !== g.t || o.rd !== g.round) { o.t = g.t; o.rd = g.round; changed = true; }
+  if (changed) store.set("afl-ins", ins);
+}
+function carriedIns(game) {   // latest earlier entry for each player at either club
+  const last = {};
+  for (const [gid, list] of Object.entries(ins)) {
+    if (gid === game.id) continue;
+    for (const o of list) {
+      if (!o.t || o.t >= game.t || o.t <= ((D.lastGame || {})[o.team] || 0) || yearOf(o.t) !== yearOf(game.t) || (o.team !== game.home && o.team !== game.away)) continue;
+      const k = o.team + "|" + o.id;
+      if (!last[k] || o.t > last[k].t) last[k] = o;
+    }
+  }
+  return Object.values(last).filter(o => !o.stop);
+}
+function insFor(game) {   // everyone counted as an in for this game
+  const own = ins[game.id] || [], out = outs[game.id] || [];
+  const same = (a, b) => a.id === b.id && a.team === b.team;
+  const counts = o => { const p = (D.rosters[o.team] || []).find(r => r.id === o.id); return p && inWorth(p) > 0.005; };   // already in the line: nothing to add
+  return [...own.filter(o => !o.stop),
+    ...carriedIns(game).filter(c => !own.some(o => same(o, c)) && !out.some(o => same(o, c))).map(c => ({...c, from: c.rd}))].filter(counts);
+}
+function addIn(game, e) {
+  for (const gid of Object.keys(ins)) {   // clear an old removal here or later so he flows on again
+    ins[gid] = ins[gid].filter(o => !(o.id === e.id && o.team === e.team && o.stop && o.t >= game.t));
+    if (!ins[gid].length) delete ins[gid];
+  }
+  (ins[game.id] = ins[game.id] || []).push({...e, t: game.t, rd: game.round});
+}
+function removeIn(game, e) {
+  const left = (ins[game.id] || []).filter(o => !(o.id === e.id && o.team === e.team));
+  if (carriedIns(game).some(o => o.id === e.id && o.team === e.team)) left.push({team: e.team, id: e.id, name: e.name, p: 0, stop: true, t: game.t, rd: game.round});
+  if (left.length) ins[game.id] = left; else delete ins[game.id];
+}
+function teamSelDelta(game, team) {
+  const roster = D.rosters[team] || [];
+  const find = o => roster.find(r => r.id === o.id);
+  const base = (D.base || {})[team] || 0;   // last 23 against the usual side, already in predHome/predAway
+  let delta = base;
+  for (const o of (outs[game.id] || []).filter(o => o.team === team)) { const p = find(o); if (p) delta -= outWorth(p) * (1 - o.p / 100); }
+  for (const o of insFor(game).filter(o => o.team === team)) { const p = find(o); if (p) delta += inWorth(p) * o.p / 100; }
+  const t = D.selection.depleted.threshold, m = D.selection.depleted.multiplier;
+  const dep = d => d < -t ? -t + m * (d + t) : d;
+  return dep(delta) - dep(base);
+}
+function adjusted(game) {
+  const dh = teamSelDelta(game, game.home), da = teamSelDelta(game, game.away);
+  const ph = game.predHome + dh / 2 - da / 2, pa = game.predAway + da / 2 - dh / 2;
+  return {ph, pa, line: -(ph - pa), total: ph + pa, selMargin: dh - da};
+}
+
+// ---------- the model's opening line and how it moves ----------
+// The opener and each change to the model are saved with the data. Ins and outs live on this phone,
+// so their effect on the line is kept here: {gameId: [[time, effect], ...]}. Time 0 = entered before tracking began.
+let selLog = store.get("afl-sel", null);
+function recordSel() {
+  const now = Math.round(Date.now() / 1000), first = selLog == null; let changed = first;
+  if (first) selLog = {};
+  for (const g of D.upcoming) {
+    if (g.t <= now) continue;
+    const d = Math.round(-adjusted(g).selMargin * 100) / 100;   // in line terms: negative helps the home side
+    const log = selLog[g.id] || [], last = log[log.length - 1], opened = ((g.opener || {}).line || {}).t || 0;
+    if (Math.abs(d - (last ? last[1] : 0)) < 0.05) continue;
+    // one entry per sitting, but never rewrite what was there at the opener
+    if (last && now - last[0] < 1800 && last[0] > opened) last[1] = d; else log.push([first ? 0 : now, d]);
+    selLog[g.id] = log; changed = true;
+  }
+  if (changed) store.set("afl-sel", selLog);
+}
+const selAt = (g, t) => ((selLog || {})[g.id] || []).reduce((v, e) => e[0] <= t ? e[1] : v, 0);   // effect at time t
+const selOpen = g => (g.opener || {}).line ? selAt(g, g.opener.line.t) : 0;
+const selLast = g => selAt(g, Infinity);
+const mOpen = (g, k) => {
+  const o = (g.opener || {})[k]; if (!o) return null;
+  const now = k === "line" ? g.predAway - g.predHome : g.predAway + g.predHome;
+  return (Math.abs(now - o.m) < 0.02 ? now : o.m) + (k === "line" ? selOpen(g) : 0);   // same number, rounded the same way
+};
+const BOOK = {sportsbet: "SB", tab: "TAB"};
+const MOVE_WHY = [["line", 3, "Team form"], ["line", 4, "Home ground"], ["line", 5, "Last 23"], ["total", 6, "Team form"], ["total", 7, "Weather"]];
+// opener to latest, by reason: [{kind, why, d}]
+function moveParts(g) {
+  const m = g.moves || [], out = [];
+  for (const [kind, i, why] of MOVE_WHY) {
+    const o = (g.opener || {})[kind]; if (!o || !m.length) continue;
+    const from = m.find(r => r[0] >= o.t); if (!from) continue;
+    out.push({kind, why, d: m[m.length - 1][i] - from[i]});
+  }
+  if ((g.opener || {}).line) out.push({kind: "line", why: "Your ins/outs", d: selLast(g) - selOpen(g)});
+  return out;
+}
+function moveEvents(g) {   // newest first: {t, kind, d, why}
+  const m = g.moves || [], ev = [];
+  for (let i = 1; i < m.length; i++) for (const kind of ["line", "total"]) {
+    const o = (g.opener || {})[kind]; if (!o || m[i][0] <= o.t) continue;
+    const parts = MOVE_WHY.filter(w => w[0] === kind).map(w => [w[2], m[i][w[1]] - m[i - 1][w[1]]]).filter(p => Math.abs(p[1]) >= 0.05);
+    if (parts.length) ev.push({t: m[i][0], kind, d: parts.reduce((s, p) => s + p[1], 0), why: parts.length > 1 ? parts.map(p => `${p[0]} ${sgn(p[1])}`).join(", ") : parts[0][0]});
+  }
+  if ((g.opener || {}).line) {
+    let prev = selOpen(g);
+    for (const [t, d] of selLog[g.id] || []) {
+      if (t <= g.opener.line.t) continue;
+      const x = d - prev; prev = d;
+      if (Math.abs(x) >= 0.05) ev.push({t, kind: "line", d: x, why: "Your ins/outs"});
+    }
+  }
+  return ev.sort((a, b) => b.t - a.t);
+}
+function openMoves(id) {
+  const g = D.upcoming.find(x => x.id === id), a = adjusted(g), o = g.opener || {};
+  let h = `<h3>Line moves: ${esc(short(g.home))} v ${esc(short(g.away))}</h3>`;
+  if (!o.line && !o.total) h += `<p class="muted">The model's opener is saved when a book first prices this game.</p>`;
+  else {
+    const row = (l, k, f, now, mk) => o[k] ? `<tr><td>Model ${l}</td><td>${f(mOpen(g, k))}</td><td>${f(now)}</td><td>${sgn(now - mOpen(g, k))}</td></tr>
+      <tr><td>${BOOK[o[k].book] || "Book"} ${l}</td><td>${f(o[k].b)}</td><td>${f(mk)}</td><td>${mk == null || o[k].b == null ? "–" : sgn(mk - o[k].b)}</td></tr>` : "";
+    h += `<table class="odds"><tr><th></th><th>Open</th><th>Now</th><th>Change</th></tr>${row("line", "line", sgn, a.line, bookNow(g, "line"))}${row("total", "total", f1, a.total, bookNow(g, "total"))}</table>`;
+    const parts = moveParts(g).filter(p => Math.abs(p.d) >= 0.05);
+    if (parts.length) h += `<h3 class="sec">Why it moved since the open</h3><div class="tags">${parts.map(p => `<span class="tag">${p.why}: ${p.kind} ${sgn(p.d)}</span>`).join("")}</div>`;
+    const ev = moveEvents(g);
+    h += `<h3 class="sec">Every change</h3>` + (ev.length ? `<table class="odds"><tr><th>When</th><th>Move</th><th>Why</th></tr>${ev.slice(0, 40).map(e => `<tr><td>${when(e.t)}</td><td>${e.kind} ${sgn(e.d)}</td><td>${esc(e.why)}</td></tr>`).join("")}</table>`
+      : `<p class="muted small">No changes since the open.</p>`);
+    h += `<p class="muted small">Line changes are for the home team: a minus favours ${esc(short(g.home))}. Ins and outs are the ones entered on this phone.</p>`;
+  }
+  h += `<div class="row"><button class="btn" id="mvClose">Done</button></div>`;
+  $("#wxBody").innerHTML = h;
+  $("#mvClose").onclick = () => $("#wxDlg").close();
+  $("#wxDlg").showModal();
+}
+// the latest price from the same book as the saved opener
+function bookNow(g, k) {
+  const o = (g.opener || {})[k], x = o && (g.odds || {})[o.book];
+  return x ? x[k + "Close"] ?? x[k + "Cur"] : null;
+}
+
+// ---------- Openers ----------
+function renderOpeners() {
+  const done = D.results.filter(r => r.opener);
+  const seasons = [...new Set([D.season, ...done.map(r => r.season)])].sort((a, b) => b - a);
+  const s = store.get("afl-openseason", seasons[0]), cur = seasons.includes(s) ? s : seasons[0];
+  let h = `<div class="rnd"><h2>Model opener v book opener</h2>${seasons.length > 1 ? `<select id="openSeasonSel">${seasons.map(x => `<option ${x === cur ? "selected" : ""}>${x}</option>`).join("")}</select>` : `<span class="muted small">${cur}</span>`}</div>`;
+  h += `<p class="muted small">The model's number is saved the first time a book prices a game, and never changes after that.</p>`;
+  const played = done.filter(r => r.season === cur);
+  for (const k of ["line", "total"]) h += openerScore(played, k);
+  h += wxScore(D.results.filter(r => r.season === cur));
+  const up = cur === D.season ? D.upcoming.filter(g => g.opener && (g.opener.line || g.opener.total)) : [];
+  if (up.length) {
+    h += `<h3 class="sec">Opening lines, not played yet</h3><div class="scroll"><table class="data"><tr><th class="l">Round</th><th class="l">Match</th><th>Model</th><th>Book</th><th>Gap</th><th>Model now</th><th>Book now</th><th class="l">Book moved</th><th>Model tot open</th><th>Book tot open</th></tr>`;
+    for (const g of up) {
+      const l = g.opener.line, m = mOpen(g, "line"), now = bookNow(g, "line");
+      h += `<tr><td class="l">${esc(rshort(g.round))}</td><td class="l">${chip(g.home)}v ${chip(g.away)}</td><td><b>${sgn(m)}</b></td><td>${l ? sgn(l.b) : "–"}</td><td>${l ? f1(Math.abs(m - l.b)) : "–"}</td><td>${sgn(adjusted(g).line)}</td><td>${sgn(now)}</td><td class="l">${l ? towards(m, l.b, now) : "–"}</td><td>${f1(mOpen(g, "total"))}</td><td>${g.opener.total ? f1(g.opener.total.b) : "–"}</td></tr>`;
+    }
+    h += `</table></div>`;
+  }
+  return h;
+}
+function wxScore(rs) {   // how close the first and last forecasts came to the real weather, in points on the total
+  const v = rs.filter(r => r.wxo && r.wxo.act != null && r.wxo.open != null && r.wxo.close != null);
+  if (!v.length) return `<div class="card"><b>Weather</b><p class="muted small">Nothing to score yet. This compares each game's first forecast, last forecast and actual weather, about a week after it's played.</p></div>`;
+  const e = k => v.reduce((s, r) => s + Math.abs(r.wxo[k] - r.wxo.act), 0) / v.length;
+  return `<h3 class="sec">Weather <span class="muted small">${v.length} game${v.length === 1 ? "" : "s"}</span></h3><div class="stats">
+    <div class="stat"><div class="l">First forecast, average miss</div><div class="v">${e("open").toFixed(2)}</div></div>
+    <div class="stat"><div class="l">Last forecast, average miss</div><div class="v">${e("close").toFixed(2)}</div></div></div>
+    <p class="muted small">Points on the total, against the weather that actually happened. Roof games left out.</p>`;
+}
+function towards(m, open, now) {
+  if (now == null || m == null || now === open) return `<span class="muted">No move</span>`;
+  const t = Math.sign(now - open) === Math.sign(m - open);
+  return `<span class="${t ? "pos" : "neg"}">${f1(Math.abs(now - open))} ${t ? "to model" : "away"}</span>`;
+}
+function openerScore(played, k) {
+  const isLine = k === "line", name = isLine ? "Line" : "Total";
+  const act = r => isLine ? -(r.homeScore - r.awayScore) : r.homeScore + r.awayScore;   // the line that would have been exactly right
+  const rows = played.filter(r => r.opener[k] && r.opener[k].b != null && r[k + "Close"] != null && r.predHome != null).map(r => ({r, act: act(r), mo: r.opener[k].mb ?? mOpen(r, k), first: mOpen(r, k), bo: r.opener[k].b,
+    mf: isLine ? r.predAway - r.predHome + selLast(r) : r.predHome + r.predAway, bc: r[k + "Close"]}));
+  if (!rows.length) return `<div class="card"><b>${name}</b><p class="muted small">Nothing to score yet. This fills in as games finish.</p></div>`;
+  const err = f => rows.reduce((s, x) => s + Math.abs(x[f] - x.act), 0) / rows.length;
+  let mw = 0, bw = 0, to = 0, away = 0;
+  for (const x of rows) {
+    const d = Math.abs(x.mo - x.act) - Math.abs(x.bo - x.act); if (d < -0.001) mw++; else if (d > 0.001) bw++;
+    const mv = (x.bc - x.bo) * (x.mo - x.bo); if (mv > 0) to++; else if (mv < 0) away++;
+  }
+  const e = {mo: err("mo"), bo: err("bo"), mf: err("mf"), bc: err("bc")};
+  let h = `<h3 class="sec">${name} <span class="muted small">${rows.length} games</span></h3><div class="stats">
+    <div class="stat"><div class="l">Model opener, average miss</div><div class="v ${e.mo < e.bo ? "pos" : ""}">${e.mo.toFixed(2)}</div></div>
+    <div class="stat"><div class="l">Book opener, average miss</div><div class="v ${e.bo < e.mo ? "pos" : ""}">${e.bo.toFixed(2)}</div></div>
+    <div class="stat"><div class="l">Model final, average miss</div><div class="v">${e.mf.toFixed(2)}</div></div>
+    <div class="stat"><div class="l">Book close, average miss</div><div class="v">${e.bc.toFixed(2)}</div></div>
+    <div class="stat"><div class="l">Closer opener</div><div class="v">${mw}–${bw}</div><div class="small muted">model–book</div></div>
+    <div class="stat"><div class="l">Book moved to the model</div><div class="v">${to}–${away}</div><div class="small muted">to–away</div></div></div>`;
+  let body = "";
+  for (const why of [...new Set(MOVE_WHY.filter(w => w[0] === k).map(w => w[2])), ...(isLine ? ["Your ins/outs"] : [])]) {
+    const v = rows.map(x => ({x, d: (moveParts(x.r).find(p => p.kind === k && p.why === why) || {}).d || 0})).filter(y => Math.abs(y.d) >= 0.1);
+    if (!v.length) continue;
+    const size = v.reduce((t, y) => t + Math.abs(y.d), 0) / v.length;
+    const gain = v.reduce((t, y) => t + Math.abs(y.x.first - y.x.act) - Math.abs(y.x.first + y.d - y.x.act), 0) / v.length;
+    body += `<tr><td class="l">${why}</td><td>${v.length}</td><td>${f1(size)}</td><td class="${gain > 0.005 ? "pos" : gain < -0.005 ? "neg" : ""}">${gain > 0 ? "+" : ""}${gain.toFixed(2)}</td></tr>`;
+  }
+  if (body) h += `<div class="scroll"><table class="data"><tr><th class="l">What changed the ${k}</th><th>Games</th><th>Avg move</th><th>Points closer</th></tr>${body}</table></div><p class="muted small">Points closer: how much nearer that change alone took the opener to the result, per game. Plus is better.</p>`;
+  if (!isLine) h += `<p class="muted small">Model opener here is the model's total at the moment the book first posted one, so both had the same forecast to go on.</p>`;
+  if (rows.length < 100) h += `<p class="muted small">Small sample: differences of a point or so can easily be luck at this stage.</p>`;
+  return h;
+}
+
+// ---------- Upcoming ----------
+function renderUpcoming() {
+  const games = D.upcoming;
+  if (!games.length) return `<div class="empty">No upcoming games in the fixture yet.</div>`;
+  const rounds = [...new Set(games.map(g => g.round))];
+  const sel = store.get("afl-round", rounds[0]);
+  const cur = rounds.includes(sel) ? sel : rounds[0];
+  let h = `<div class="rnd"><h2>${D.season}</h2><select id="roundSel">${rounds.map(r => `<option ${r === cur ? "selected" : ""}>${esc(r)}</option>`).join("")}</select></div>`;
+  h += `<p class="muted small">Lines are for the home team (−10.5 = home favoured by 10.5). Ins and outs you enter are saved on this phone. Each club starts from its last 23 plus recruits. Current is green if the book has moved closer to your number since it opened, red if further away.</p>`;
+  for (const g of games.filter(g => g.round === cur)) h += gameCard(g);
+  return h;
+}
+// Current price: green if it's closer to the model's current number than the opener was, red if further.
+// The number itself is coloured: pale for small changes, full strength at 4+ points.
+function moveTint(open, cur, model) {
+  if (open == null || cur == null || model == null) return "";
+  const d = Math.abs(open - model) - Math.abs(cur - model);
+  if (Math.abs(d) < 0.05) return "";
+  const k = 0.45 + 0.55 * Math.min(1, Math.abs(d) / 4), to = d > 0 ? [61, 220, 132] : [255, 107, 91];
+  const c = [232, 237, 241].map((v, i) => Math.round(v + (to[i] - v) * k));   // from the normal text colour
+  return ` style="color:rgb(${c.join(",")});font-weight:700"`;
+}
+function oddsTable(g, a) {
+  const o = g.odds;
+  if (!o || !Object.keys(o).length) return `<p class="muted small">No bookmaker lines yet.</p>`;
+  const order = ["sportsbet", "tab", "tabtouch"];
+  const books = Object.keys(o).sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  const name = b => ({sportsbet: "SB", tab: "TAB", tabtouch: "TABtouch"}[b] || b);
+  const shut = g.t <= Date.now() / 1000;
+  const mine = (k, f, now) => `<tr class="mine"><td>Model ${k}</td><td>${f(mOpen(g, k))}</td><td>${f(now)}</td><td>${shut ? f(now) : "–"}</td></tr>`;
+  let rows = mine("line", sgn, a.line) + mine("total", f1, a.total);
+  for (const b of books) {
+    const x = o[b];
+    rows += `<tr><td>${name(b)} line</td><td>${sgn(x.lineOpen)}</td><td${moveTint(x.lineOpen, x.lineCur, a.line)}>${sgn(x.lineCur)}</td><td>${sgn(x.lineClose)}</td></tr>`;
+    rows += `<tr><td>${name(b)} total</td><td>${f1(x.totalOpen)}</td><td${moveTint(x.totalOpen, x.totalCur, a.total)}>${f1(x.totalCur)}</td><td>${f1(x.totalClose)}</td></tr>`;
+  }
+  return `<table class="odds"><tr><th></th><th>Open</th><th>Current</th><th>Close</th></tr>${rows}</table>`;
+}
+// latest Sportsbet number (close, else current, else open); TAB if Sportsbet has none
+function marketNow(g) {
+  const o = g.odds || {};
+  const pick = (k) => { for (const b of ["sportsbet", "tab"]) { const x = o[b]; if (!x) continue;
+    const v = x[k + "Close"] ?? x[k + "Cur"] ?? x[k + "Open"]; if (v != null) return v; } return null; };
+  return {line: pick("line"), total: pick("total")};
+}
+// tint grows with the gap: starts at 3 points, full strength at 12+
+function edgeTile(label, model, market, isLine) {
+  let style = "", note = `<div class="l">&nbsp;</div>`;
+  if (model != null && market != null) {
+    const gap = Math.abs(model - market);
+    if (gap >= 3) {   // no tint under 3 points; light at 3, darkening to full strength at 12+
+      const k = Math.min(1, (gap - 3) / 9);
+      style = ` style="background:rgba(61,220,132,${(0.12 + 0.48 * k).toFixed(2)});box-shadow:inset 0 0 0 ${k > 0.4 ? 2 : 1}px rgba(61,220,132,${(0.35 + 0.55 * k).toFixed(2)})"`;
+    }
+    const side = isLine ? (model < market ? "home" : "away") : (model > market ? "over" : "under");
+    note = `<div class="l">${f1(gap)} ${gap >= 0.05 ? side : ""} v SB ${isLine ? sgn(market) : f1(market)}</div>`;
+  }
+  return `<div${style}><div class="l">${label}</div><div class="v">${isLine ? sgn(model) : f1(model)}</div>${note}</div>`;
+}
+function gameCard(g) {
+  const a = adjusted(g);
+  const mkt = marketNow(g);
+  const ol = (outs[g.id] || []), il = insFor(g);
+  const tags = [
+    `<span class="tag">HFA ${g.hfa ? sgn(g.hfa) : "0.0"}</span>`,
+    `<span class="tag${ol.length || il.length ? " out" : ""}">Ins/outs ${ol.length || il.length ? sgn(a.selMargin) : "0.0"}</span>`,
+    ...wxTags(g)
+  ];
+  return `<div class="card game">
+    <div class="top"><span>${when(g.t)}</span><span>${esc(g.venue)}</span></div>
+    <div class="teams">
+      <span class="t">${chip(g.home)}${esc(g.home)}</span><span class="s">${f1(a.ph)}</span>
+      <span class="t">${chip(g.away)}${esc(g.away)}</span><span class="s">${f1(a.pa)}</span>
+    </div>
+    <div class="kv">
+      ${edgeTile("Model line", a.line, mkt.line, true)}
+      ${edgeTile("Model total", a.total, mkt.total, false)}
+    </div>
+    ${oddsTable(g, a)}
+    <div class="tags">${tags.join("")}</div>
+    <div class="row"><button class="btn" data-ins="${g.id}">Ins${il.length ? ` (${il.length})` : ""}</button><button class="btn" data-outs="${g.id}">Outs${ol.length ? ` (${ol.length})` : ""}</button><button class="btn" data-wx="${g.id}">Weather${(g.wxHist || []).length ? ` (${g.wxHist.length})` : ""}</button>${g.opener ? `<button class="btn" data-mv="${g.id}">Moves</button>` : ""}</div>
+  </div>`;
+}
+const INS_MIN = 0.5;   // Ins lists only players who add at least this many points
+function openSel(id, kind) {   // kind: "in" or "out"
+  const g = D.upcoming.find(x => x.id === id);
+  const isIn = kind === "in", book = isIn ? ins : outs, other = isIn ? outs : ins;
+  const key = isIn ? "afl-ins" : "afl-outs", word = isIn ? "Ins" : "Outs", val = isIn ? inWorth : outWorth;
+  const draw = () => {
+    const ol = isIn ? insFor(g) : (book[id] || []), taken = [...ol, ...(other[id] || []).filter(o => !o.stop)];
+    const opts = t => (D.rosters[t] || []).filter(p => !taken.some(o => o.id === p.id) && (!isIn || val(p) >= INS_MIN))
+      .sort((a, b) => val(b) - val(a) || a.name.localeCompare(b.name))
+      .map(p => `<option value="${t}|${p.id}">${esc(p.name)} · ${esc(p.pos)} · ${isIn ? "adds" : "worth"} ${f1(val(p))}</option>`).join("") || `<option value="" disabled>${isIn ? "No one adds 0.5 or more" : "No players left"}</option>`;
+    const a = adjusted(g);
+    $("#outsBody").innerHTML = `<h3>${word}: ${esc(short(g.home))} v ${esc(short(g.away))}</h3>
+      <p class="muted small">${isIn
+        ? "The line already has everyone from each club's last game in at 100%, plus recruits. Pick a player who missed that game and is coming back, and the chance he plays. Only players worth 0.5 points or more are listed. He carries on to later rounds until this game is played."
+        : "The line has everyone from each club's last game playing. Pick a player who is missing and the chance he plays. A side losing more than 5 points overall takes 1.25× on the rest."}</p>
+      <div class="row"><select id="oPlayer" style="flex:1;min-width:0">
+        <optgroup label="${esc(g.home)}">${opts(g.home)}</optgroup><optgroup label="${esc(g.away)}">${opts(g.away)}</optgroup></select></div>
+      <div class="row"><label class="small">Chance he plays <input id="oP" type="number" min="0" max="100" value="${isIn ? 100 : 0}" style="width:70px"> %</label>
+        <button class="btn primary" id="oAdd">Add</button></div>
+      <ul class="outlist">${ol.map((o, i) => `<li><span>${esc(o.name)} <span class="muted small">${esc(short(o.team))} · ${o.p}%${o.from ? ` · from ${esc(o.from)}` : ""}</span></span><button class="btn" data-del="${i}">Remove</button></li>`).join("") || `<li class="muted">No ${word.toLowerCase()} entered.</li>`}</ul>
+      <p>Model line <b>${sgn(a.line)}</b> · total <b>${f1(a.total)}</b></p>
+      <div class="row"><button class="btn" id="oClose">Done</button></div>`;
+    $("#oAdd").onclick = () => {
+      const v = $("#oPlayer").value; if (!v) return;
+      const [team, pid] = v.split("|");
+      const p = (D.rosters[team] || []).find(r => r.id === pid);
+      const pct = Math.max(0, Math.min(100, Number($("#oP").value) || 0));
+      const entry = {team, id: pid, name: p.name, p: pct};
+      if (isIn) addIn(g, entry); else (book[id] = book[id] || []).push(entry);
+      store.set(key, book); draw();
+    };
+    $("#outsBody").querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
+      if (isIn) removeIn(g, ol[Number(b.dataset.del)]);
+      else { book[id].splice(Number(b.dataset.del), 1); if (!book[id].length) delete book[id]; }
+      store.set(key, book); draw();
+    });
+    $("#oClose").onclick = () => { $("#outsDlg").close(); render(); };
+  };
+  draw();
+  $("#outsDlg").showModal();
+}
+
+
+// ---------- weather ----------
+// tiers: 0 low/green, 1 medium/yellow, 2 high/orange, 3 very high/red
+const WIND_T = [15, 20, 30], RAIN_T = [0.5, 2, 5], BAD_T = [2, 5, 10];
+const tier = (v, cuts) => v == null ? null : cuts.filter(c => v >= c).length;
+const TIER_NAME = ["Low", "Medium", "High", "Very high"], BAD_NAME = ["Calm", "Breezy/damp", "Adverse", "Severe"];
+const TIER_COL = ["#3ddc84", "#f5c451", "#ff9f43", "#ff6b5b"];
+const wxOpen = g => (g.wxHist || [])[0] || null;   // the first forecast saved, about 15 days out
+function wxParts(w) {   // points from each part of the weather formula
+  const M = D.weatherModel || {};
+  if (!w) return null;
+  const rain = M.rainDuring * Math.log1p(Math.max(w.rain || 0, 0));
+  const before = M.rainBefore * Math.log1p(Math.max(w.before || 0, 0));
+  const temp = w.temp == null ? 0 : M.tempPerC * (w.temp - M.neutralTemp);
+  const wind = w.wind == null ? 0 : M.windPerKmh * Math.max(w.wind - M.windFrom, 0);
+  return {rain, before, temp, wind, bad: -(rain + before + wind), total: rain + before + temp + wind};
+}
+const pill = (t, text) => t == null ? "" : `<span class="pill t${t}">${text}</span>`;
+const cell = (t, text) => t == null ? text : `<span class="cell" style="background:${TIER_COL[t]}">${text}</span>`;
+function wxTags(g) {
+  if (g.roof) return [`<span class="tag">Roof · dry, still, 16°</span>`];
+  if (!g.wx) return [`<span class="tag">Weather: forecast from 16 days out</span>`];
+  const p = wxParts(g.wx), bt = tier(p.bad, BAD_T);
+  return [pill(tier(g.wx.wind, WIND_T), `Wind: ${TIER_NAME[tier(g.wx.wind, WIND_T)]}`),
+          pill(tier(g.wx.rain, RAIN_T), `Rain: ${TIER_NAME[tier(g.wx.rain, RAIN_T)]}`),
+          pill(bt, `Weather ${sgn(g.wx.adj)} total · ${BAD_NAME[bt]}`)];
+}
+// one row per point on the way in (closest saved forecast to each), plus the latest
+const WX_STEPS = [[10, "10 days"], [8, "8 days"], [6, "6 days"], [5, "5 days"], [4, "4 days"], [3, "3 days"], [2, "2 days"], [1, "1 day"]];
+function wxRows(g) {
+  const hist = g.wxHist || [], now = Date.now() / 1000, rows = [];
+  const hoursToGo = (g.t - now) / 3600;
+  for (const [d, label] of WX_STEPS) {
+    const target = g.t - d * 86400;
+    if (hoursToGo > d * 24) { if (d <= 3 || hist.length) rows.push({label, pending: true}); continue; }
+    let best = null;
+    for (const h of hist) { const off = Math.abs(h.t - target); if (off <= 12 * 3600 && (!best || off < Math.abs(best.t - target))) best = h; }
+    if (best) rows.push({label, ...best});
+  }
+  const last = hist[hist.length - 1];
+  if (last && !rows.some(r => r.t === last.t)) rows.push({label: "Now", ...last});
+  else if (last) rows.find(r => r.t === last.t).label += " (now)";
+  // pending rows go after the saved ones
+  return [...rows.filter(r => !r.pending), ...rows.filter(r => r.pending)];
+}
+function wxChart(rows) {
+  const pts = rows.filter(r => !r.pending);
+  if (pts.length < 2) return "";
+  const W = 340, H = 170, L = 34, R = 30, T = 14, B = 26, n = pts.length, step = (W - L - R) / n;
+  const tots = pts.flatMap(r => [r.model, r.mkt]).filter(v => v != null);
+  let lo = Math.min(...tots), hi = Math.max(...tots); if (hi - lo < 6) { const m = (hi + lo) / 2; lo = m - 3; hi = m + 3; }
+  const pad = (hi - lo) * 0.15; lo -= pad; hi += pad;
+  const wMax = Math.max(40, ...pts.map(r => r.wind || 0));
+  const x = i => L + step * (i + 0.5), y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo)), yw = v => H - B - (H - T - B) * v / wMax;
+  let s = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;margin-top:10px" font-size="9" fill="#8a98a5">`;
+  for (const v of [lo, (lo + hi) / 2, hi]) s += `<text x="${L - 4}" y="${y(v) + 3}" text-anchor="end">${f1(v)}</text><line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#26313a"/>`;
+  for (const v of [0, 20, wMax]) s += `<text x="${W - R + 4}" y="${yw(v) + 3}">${Math.round(v)}</text>`;
+  pts.forEach((r, i) => {
+    if (r.wind != null) { const t = tier(r.wind, WIND_T); s += `<rect x="${x(i) - step * 0.28}" y="${yw(r.wind)}" width="${step * 0.56}" height="${H - B - yw(r.wind)}" rx="2" fill="${TIER_COL[t]}" opacity=".75"/>`; }
+    s += `<text x="${x(i)}" y="${H - 10}" text-anchor="middle">${esc(r.label.replace(" days", "d").replace(" day", "d").replace(" (now)", ""))}</text>`;
+  });
+  const path = k => { const p = pts.map((r, i) => r[k] == null ? null : [x(i), y(r[k])]).filter(Boolean); return p.length ? `M${p.map(q => q.join(",")).join("L")}` : ""; };
+  s += `<path d="${path("mkt")}" fill="none" stroke="#e8edf1" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+  s += `<path d="${path("model")}" fill="none" stroke="#4fb3ff" stroke-width="2"/>`;
+  pts.forEach((r, i) => { if (r.model != null) s += `<circle cx="${x(i)}" cy="${y(r.model)}" r="3" fill="#4fb3ff"/><text x="${x(i)}" y="${y(r.model) - 6}" text-anchor="middle" fill="#e8edf1">${f1(r.model)}</text>`; });
+  s += `</svg><div class="legend"><span style="color:#4fb3ff">━</span> Model total · <span style="color:#e8edf1">┅</span> SB total · bars: average wind (km/h, right axis), coloured by wind level</div>`;
+  return s;
+}
+function openWeather(id) {
+  const g = D.upcoming.find(x => x.id === id);
+  let h = `<h3>Weather: ${esc(short(g.home))} v ${esc(short(g.away))}</h3><p class="muted small">${when(g.t)} · ${esc(g.venue)}</p>`;
+  if (g.roof) {
+    h += `<p>Roof venue: the model treats it as a dry, still 16° game (+3 to the total).</p>`;
+  } else {
+    h += `<div class="legend">Wind (average km/h over the game): ${pill(0, "Low <15")}${pill(1, "Medium 15–20")}${pill(2, "High 20–30")}${pill(3, "Very high 30+")}<br>
+      Rain (mm over the game): ${pill(0, "Low <0.5")}${pill(1, "Medium 0.5–2")}${pill(2, "High 2–5")}${pill(3, "Very high 5+")}<br>
+      Weather (points the rain and wind take off): ${pill(0, "Calm <2")}${pill(1, "Breezy/damp 2–5")}${pill(2, "Adverse 5–10")}${pill(3, "Severe 10+")}</div>`;
+    if (g.wx) {
+      const p = wxParts(g.wx);
+      h += `<div class="brk"><div><div class="l">Rain ${f1(g.wx.rain)} mm</div><div class="v">${sgn(p.rain)}</div></div>
+        <div><div class="l">Wet ground ${f1(g.wx.before)} mm</div><div class="v">${sgn(p.before)}</div></div>
+        <div><div class="l">Temp ${g.wx.temp}°</div><div class="v">${sgn(p.temp)}</div></div>
+        <div><div class="l">Wind ${f1(g.wx.wind)} km/h</div><div class="v">${sgn(p.wind)}</div></div></div>
+        <p>Weather moves the total <b>${sgn(g.wx.adj)}</b> (split evenly; the line doesn't change).</p>`;
+    } else {
+      h += `<p class="muted">No forecast yet. Open-Meteo forecasts reach 16 days ahead, so this fills in from then, with a new reading every 3 hours.</p>`;
+    }
+    const w0 = wxOpen(g);
+    if (w0 && g.wx) {
+      const r = (l, k, f) => `<tr><td>${l}</td><td>${f(w0[k])}</td><td>${f(g.wx[k])}</td><td>${w0[k] == null || g.wx[k] == null ? "–" : sgn(g.wx[k] - w0[k])}</td></tr>`;
+      h += `<table class="odds"><tr><th>Since the first forecast</th><th>Open</th><th>Now</th><th>Change</th></tr>${r("Weather points", "adj", sgn)}${r("Wind km/h", "wind", f1)}${r("Rain mm", "rain", f1)}${r("Wet ground mm", "before", f1)}${r("Temp °C", "temp", f1)}</table>
+        <p class="muted small">First forecast saved ${when(w0.t)}.</p>`;
+    }
+    const rows = wxRows(g);
+    if ((g.wxHist || []).length) {
+      let prev = null, body = "";
+      for (const r of rows) {
+        if (r.pending) { body += `<tr><td>${r.label.replace(" days", "d").replace(" day", "d")}</td><td colspan="7" class="muted" style="text-align:left">pending</td></tr>`; continue; }
+        const d = prev != null && r.model != null ? r.model - prev : null; prev = r.model ?? prev;
+        const bad = wxParts(r).bad;
+        body += `<tr><td>${esc(r.label.replace(" days", "d").replace(" day", "d").replace(" (now)", " · now"))}</td><td><b>${f1(r.model)}</b></td><td class="${d > 0.05 ? "pos" : d < -0.05 ? "neg" : ""}">${d != null && Math.abs(d) >= 0.05 ? sgn(d) : ""}</td><td>${f1(r.mkt)}</td>
+          <td>${cell(tier(r.wind, WIND_T), Math.round(r.wind ?? NaN) || (r.wind === 0 ? 0 : "–"))}<span class="muted">/${r.gust == null ? "–" : Math.round(r.gust)}</span></td><td>${cell(tier(r.rain, RAIN_T), f1(r.rain))}</td><td>${r.temp == null ? "–" : Math.round(r.temp)}</td><td>${cell(tier(bad, BAD_T), sgn(r.adj))}</td></tr>`;
+      }
+      h += `<div style="overflow-x:auto"><table class="wx"><tr><th>Out</th><th>Model</th><th>Δ</th><th>SB</th><th>Wind/gust</th><th>Rain</th><th>°C</th><th>Wx</th></tr>${body}</table></div>`;
+      h += wxChart(rows);
+      h += `<p class="muted small">Model and SB are the total at that time (model before any ins or outs you've entered). Wind in km/h, rain in mm over the game. Wx = the whole weather adjustment in points, coloured by how much rain and wind take off.</p>`;
+    }
+  }
+  h += `<div class="row"><button class="btn" id="wxClose">Done</button></div>`;
+  $("#wxBody").innerHTML = h;
+  $("#wxClose").onclick = () => $("#wxDlg").close();
+  $("#wxDlg").showModal();
+}
+
+// ---------- Results ----------
+function betResult(modelVal, lineVal, actual, isTotal, edge = EDGE) {
+  // returns [side, won] or null
+  if (modelVal == null || lineVal == null) return null;
+  const diff = modelVal - lineVal;
+  if (Math.abs(diff) < edge) return null;
+  if (isTotal) {
+    const side = diff > 0 ? "Over" : "Under";
+    const won = side === "Over" ? actual > lineVal : actual < lineVal;
+    return actual === lineVal ? [side, null] : [side, won];
+  }
+  // line: home line L (negative = home favoured). Model line M. Home covers if margin + L > 0.
+  const side = modelVal < lineVal ? "Home" : "Away";
+  const cover = actual + lineVal;
+  if (cover === 0) return [side, null];
+  return [side, side === "Home" ? cover > 0 : cover < 0];
+}
+function tally(rows, key) {
+  let w = 0, l = 0;
+  for (const r of rows) { const b = r[key]; if (b && b[1] === true) w++; else if (b && b[1] === false) l++; }
+  const n = w + l;
+  return {n, w, l, pct: n ? 100 * w / n : null, units: w * 0.9 - l};
+}
+function enrich(r) {
+  const line = r.predHome == null ? null : -(r.predHome - r.predAway);
+  const total = r.predHome == null ? null : r.predHome + r.predAway;
+  const margin = r.homeScore - r.awayScore, tot = r.homeScore + r.awayScore;
+  return {...r, mLine: line, mTotal: total, margin, tot,
+    lineBet: betResult(line, r.lineClose, margin, false), totalBet: betResult(total, r.totalClose, tot, true),
+    lineBetOpen: betResult(line, r.lineOpen, margin, false), totalBetOpen: betResult(total, r.totalOpen, tot, true)};
+}
+function mae(rows, f) { const v = rows.map(f).filter(x => x != null && !isNaN(x)); return v.length ? v.reduce((a, b) => a + Math.abs(b), 0) / v.length : null; }
+function renderResults() {
+  const seasons = [...new Set(D.results.map(r => r.season))].sort((a, b) => b - a);
+  const s = store.get("afl-season", seasons[0]);
+  const cur = seasons.includes(s) ? s : seasons[0];
+  const rows = D.results.filter(r => r.season === cur).map(enrich);
+  const hasLines = rows.some(r => r.lineClose != null);
+  const lb = tally(rows, "lineBet"), tb = tally(rows, "totalBet");
+  let h = `<div class="rnd"><h2>Season</h2><select id="seasonSel">${seasons.map(x => `<option ${x === cur ? "selected" : ""}>${x}</option>`).join("")}</select>
+    <span class="muted small">${rows.length} games</span></div>`;
+  h += `<div class="stats">
+    <div class="stat"><div class="l">Model margin MAE</div><div class="v">${f1(mae(rows, r => r.margin + r.mLine))}</div></div>
+    <div class="stat"><div class="l">Closing line MAE</div><div class="v">${hasLines ? f1(mae(rows, r => r.lineClose == null ? null : r.margin + r.lineClose)) : "–"}</div></div>
+    <div class="stat"><div class="l">Model total MAE</div><div class="v">${f1(mae(rows, r => r.tot - r.mTotal))}</div></div>
+    <div class="stat"><div class="l">Closing total MAE</div><div class="v">${hasLines ? f1(mae(rows, r => r.totalClose == null ? null : r.tot - r.totalClose)) : "–"}</div></div>
+    <div class="stat"><div class="l">Line bets (6+ v close)</div><div class="v">${lb.n ? `${lb.w}–${lb.l}` : "–"}</div><div class="small muted">${lb.n ? `${f1(lb.pct)}% · ${sgn(lb.units)}u` : ""}</div></div>
+    <div class="stat"><div class="l">Total bets (6+ v close)</div><div class="v">${tb.n ? `${tb.w}–${tb.l}` : "–"}</div><div class="small muted">${tb.n ? `${f1(tb.pct)}% · ${sgn(tb.units)}u` : ""}</div></div>
+  </div>`;
+  if (!hasLines) h += `<p class="muted small">Betting lines aren't loaded yet, so the bet columns are empty.</p>`;
+  h += `<p class="muted small">Every number was predicted before the game, using only earlier games (2022–26: model fitted on the other four seasons). Units at $1.90.</p>`;
+  const bet = b => !b ? "–" : `${b[0]} ${b[1] === true ? '<span class="win">✓</span>' : b[1] === false ? '<span class="loss">✗</span>' : "push"}`;
+  h += `<div class="scroll"><table class="data"><tr><th class="l">Round</th><th class="l">Match</th><th>Model</th><th>Result</th><th>Model line</th><th>Open</th><th>Close</th><th>Margin</th><th class="l">Line bet</th><th>Model total</th><th>Open</th><th>Close</th><th>Total</th><th class="l">Total bet</th></tr>`;
+  for (const r of rows) {
+    h += `<tr><td class="l">${esc(rshort(r.round))}</td><td class="l">${chip(r.home)}${esc(short(r.home))} v ${chip(r.away)}${esc(short(r.away))}</td>
+      <td>${Math.round(r.predHome)}–${Math.round(r.predAway)}</td><td>${r.homeScore}–${r.awayScore}</td>
+      <td>${sgn(r.mLine)}</td><td>${sgn(r.lineOpen)}</td><td>${sgn(r.lineClose)}</td><td class="${r.margin > 0 ? "pos" : r.margin < 0 ? "neg" : ""}">${sgn(r.margin)}</td><td class="l">${bet(r.lineBet)}</td>
+      <td>${f1(r.mTotal)}</td><td>${f1(r.totalOpen)}</td><td>${f1(r.totalClose)}</td><td>${r.tot}</td><td class="l">${bet(r.totalBet)}</td></tr>`;
+  }
+  return h + `</table></div>`;
+}
+
+// ---------- Backtest ----------
+function renderBacktest() {
+  const S = D.model.summary || {};
+  const all = D.results.filter(r => r.season >= 2022 && r.season <= 2026).map(enrich);
+  let h = `<h3 class="sec">Accuracy at each stage (2022–26, leave one season out)</h3><div class="scroll"><table class="data">
+    <tr><th class="l">Stage</th><th>Margin MAE</th><th>Team MAE</th><th>Total MAE</th><th>Tips</th></tr>`;
+  for (const [k, v] of Object.entries(S.stages || {})) h += `<tr><td class="l">${esc(k)}</td><td>${v.margin_mae.toFixed(2)}</td><td>${v.team_mae.toFixed(2)}</td><td>${v.total_mae.toFixed(2)}</td><td>${f1(v.tips_pct)}%</td></tr>`;
+  h += `</table></div>`;
+  const seasons = [...new Set(all.map(r => r.season))].sort();
+  h += `<h3 class="sec">By season</h3><div class="scroll"><table class="data"><tr><th class="l">Season</th><th>Margin MAE</th><th>Close MAE</th><th>Line bets</th><th>Win %</th><th>Units</th><th>Total bets</th><th>Win %</th><th>Units</th></tr>`;
+  for (const s of seasons) {
+    const rs = all.filter(r => r.season === s), lb = tally(rs, "lineBet"), tb = tally(rs, "totalBet");
+    h += `<tr><td class="l">${s}</td><td>${f1(mae(rs, r => r.margin + r.mLine))}</td><td>${f1(mae(rs, r => r.lineClose == null ? null : r.margin + r.lineClose))}</td>
+      <td>${lb.n || "–"}</td><td>${lb.n ? f1(lb.pct) : "–"}</td><td>${lb.n ? sgn(lb.units) : "–"}</td><td>${tb.n || "–"}</td><td>${tb.n ? f1(tb.pct) : "–"}</td><td>${tb.n ? sgn(tb.units) : "–"}</td></tr>`;
+  }
+  h += `</table></div>`;
+  // edge thresholds v open and close
+  const hasOpen = all.some(r => r.lineOpen != null);
+  if (all.some(r => r.lineClose != null)) {
+    h += `<h3 class="sec">Bets by edge size (all seasons)</h3><div class="scroll"><table class="data"><tr><th class="l">Edge</th><th>Line v close</th><th>Win %</th><th>Units</th>${hasOpen ? "<th>Line v open</th><th>Win %</th><th>Units</th>" : ""}<th>Total v close</th><th>Win %</th><th>Units</th></tr>`;
+    for (const e of [3, 6, 8, 10, 15]) {
+      const sub = (key, valF, lineK, isT) => tally(all.map(r => ({b: (() => { const m = valF(r), l = r[lineK]; return betResult(m, l, isT ? r.tot : r.margin, isT, e); })()})), "b");
+      const lc = sub("l", r => r.mLine, "lineClose", false), lo = sub("l", r => r.mLine, "lineOpen", false), tc = sub("t", r => r.mTotal, "totalClose", true);
+      h += `<tr><td class="l">${e}+</td><td>${lc.n}</td><td>${f1(lc.pct)}</td><td>${sgn(lc.units)}</td>${hasOpen ? `<td>${lo.n}</td><td>${f1(lo.pct)}</td><td>${sgn(lo.units)}</td>` : ""}<td>${tc.n}</td><td>${f1(tc.pct)}</td><td>${sgn(tc.units)}</td></tr>`;
+    }
+    h += `</table></div><p class="muted small">Break-even at $1.90 is 52.6%. The backtest knows the actual 22 and the actual weather, which you won't have at the open, so treat results against the opening line as optimistic.</p>`;
+  } else {
+    h += `<p class="muted small">Betting-line results will appear here once historical lines are loaded.</p>`;
+  }
+  return h;
+}
+
+// ---------- Teams ----------
+function renderTeams() {
+  const T = D.teams;
+  const mx = Math.max(...T.flatMap(t => [Math.abs(t.offence), Math.abs(t.defence), Math.abs(t.contest)]), 1);
+  const cell = v => { const w = Math.abs(v) / mx * 45; return `<td class="barcell"><i style="${v >= 0 ? `left:50%;width:${w}%;background:var(--green)` : `right:50%;width:${w}%;background:var(--red)`}"></i><span>${sgn(v)}</span></td>`; };
+  let h = `<p class="muted small">Points per game against an average team, going into each club's next game (form, opponent-adjusted). Positive is better. Overall excludes home ground, list changes and selection.</p>
+    <div class="scroll"><table class="data"><tr><th class="l">#</th><th class="l">Team</th><th>Offence</th><th>Defence</th><th>Contest</th><th>Overall</th></tr>`;
+  T.forEach((t, i) => h += `<tr><td class="l">${i + 1}</td><td class="l">${chip(t.team)}${esc(t.team)}</td>${cell(t.offence)}${cell(t.defence)}${cell(t.contest)}<td><b>${sgn(t.overall)}</b></td></tr>`);
+  return h + `</table></div>`;
+}
+
+// ---------- Model ----------
+function renderModel() {
+  const w = D.model.weights || {};
+  const pct = k => w[k] == null ? "–" : Math.round(w[k] * 100) + "%";
+  return `<div class="card"><h3 style="margin-top:0">How a team's score is predicted</h3>
+    <p>Score = b0 + ${f1(w.b_off)} × Offence + ${f1(w.b_odef)} × opponent's Defence + ${(w.b_con ?? 0).toFixed(2)} × Contest edge, then home ground advantage, selection and weather are added.</p>
+    <p><b>Offence</b> (own numbers): xScore ${pct("w_off_xScore")}, inside 50s ${pct("w_off_Inside50s")}, chain-to-score ${pct("w_off_ChainToScore")}, D50→F50 ${pct("w_off_D50ToF50")}, points from turnover ${pct("w_off_PointsFromTurnover")}.</p>
+    <p><b>Defence</b> (opponent's numbers conceded): xScore ${pct("w_odef_xScore")}, inside 50s ${pct("w_odef_Inside50s")}, chain-to-score ${pct("w_odef_ChainToScore")}, D50→F50 ${pct("w_odef_D50ToF50")}, points from turnover ${pct("w_odef_PointsFromTurnover")}.</p>
+    <p><b>Contest</b> (differentials): pre-clearance equity ${pct("w_con_Equity_PreClearance")}, post-clearance equity ${pct("w_con_Equity_PostClearance")}, clearances ${pct("w_con_TotalClearances")}.</p>
+    <p><b>Form</b>: 20% last 5 + 10% last 10 + 70% season, with last season fading out as games are played (K = 6). Each game's stats are adjusted for the opponent's strength first.</p>
+    <p><b>Home ground</b>: travel table from 7.5 (VIC–SA) to 8.5 (WA–QLD); Geelong at Kardinia v Victorian clubs 6.5; derbies outside Victoria 6; Victoria v Victoria 0; neutral venues 0. 60% onto the home score, 40% off the visitor.</p>
+    <p><b>Selection</b>: player ratings are the trimmed average of the last 50 games (forwards blend in a scoring rating). Each club's line starts from the 23 who played its last game, plus new recruits before Round 1 (in full if rated 9 or higher). Outs take a player's worth off and ins add it; group weights mid/ruck 0.5, forwards 0.7, defenders 0.7, wing 0.6.</p>
+    <p><b>Weather</b> (totals only): −8 × ln(1 + rain during) − 4 × ln(1 + rain in the 6 h before) + 1 per °C above 13 − 0.5 per km/h of average wind above 20. Docklands counts as dry, still and 16°.</p>
+    <p class="muted small">Data: Wheelo Ratings, Squiggle, Open-Meteo, AusSportsBetting, The Odds API.</p></div>`;
+}
+
+// ---------- shell ----------
+let tab = store.get("afl-tab", "upcoming");
+function render() {
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  recordSel();
+  const R = {upcoming: renderUpcoming, openers: renderOpeners, results: renderResults, backtest: renderBacktest, teams: renderTeams, model: renderModel}[tab] || renderUpcoming;
+  $("#main").innerHTML = R();
+  const rs = $("#roundSel"); if (rs) rs.onchange = () => { store.set("afl-round", rs.value); render(); };
+  const ss = $("#seasonSel"); if (ss) ss.onchange = () => { store.set("afl-season", Number(ss.value)); render(); };
+  const os = $("#openSeasonSel"); if (os) os.onchange = () => { store.set("afl-openseason", Number(os.value)); render(); };
+  document.querySelectorAll("[data-mv]").forEach(b => b.onclick = () => openMoves(b.dataset.mv));
+  document.querySelectorAll("[data-outs]").forEach(b => b.onclick = () => openSel(b.dataset.outs, "out"));
+  document.querySelectorAll("[data-ins]").forEach(b => b.onclick = () => openSel(b.dataset.ins, "in"));
+  document.querySelectorAll("[data-wx]").forEach(b => b.onclick = () => openWeather(b.dataset.wx));
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => { tab = b.dataset.tab; store.set("afl-tab", tab); render(); window.scrollTo(0, 0); });
+
+let loadedAt = 0;
+function ago(sec) {
+  const m = Math.round(sec / 60);
+  if (m < 1) return "just now";
+  if (m < 60) return m + " min ago";
+  const h = Math.floor(m / 60);
+  return h < 24 ? h + " h " + (m % 60) + " min ago" : Math.floor(h / 24) + " d ago";
+}
+function showUpdated() {
+  if (!D) return;
+  const g = new Date(D.generated * 1000);
+  const day = d => d.toLocaleDateString("en-AU", {timeZone: TZ});
+  const time = g.toLocaleTimeString("en-AU", {timeZone: TZ, hour: "numeric", minute: "2-digit"}).replace(" ", "");
+  const t = day(g) === day(new Date()) ? time : g.toLocaleDateString("en-AU", {timeZone: TZ, day: "numeric", month: "short"}) + " " + time;
+  $("#upd").innerHTML = `Updated ${t}<br>${ago(Date.now() / 1000 - D.generated)}`;
+}
+setInterval(showUpdated, 60000);
+// Refresh: reload the page and data, skipping anything cached on the phone
+$("#rf").onclick = () => {
+  $("#rf").classList.add("spin");
+  location.replace(location.pathname + "?r=" + Date.now());
+};
+function load() {
+  return fetch("data.json?v=" + Date.now(), {cache: "no-store"}).then(r => r.json()).then(d => {
+    loadedAt = Date.now();
+    if (D && D.generated === d.generated) return;   // nothing new
+    D = d;
+    stampIns();
+    showUpdated();
+    if (!$("#outsDlg").open && !$("#wxDlg").open) render();
+  }).catch(e => { if (!D) $("#main").innerHTML = `<div class="empty">Couldn't load the data (${esc(e.message)}).</div>`; });
+}
+load();
+// when the app comes back to the screen, check for new data (at most every 2 minutes)
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && Date.now() - loadedAt > 120000) load();
+});
+</script>
+</body>
+</html>
